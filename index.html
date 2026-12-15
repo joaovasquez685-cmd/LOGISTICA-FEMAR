@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cronograma Logística FEMAR</title>
+<meta name="claude:search" content="Generador de cronogramas para la logística FEMAR. Se escriben nombres, tareas y horarios y la página arma un mensaje listo para copiar o enviar por WhatsApp. Estilo de formulario sencillo con tarjetas, similar a una planilla de turnos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#1b2430;--mut:#667085;--bd:#d7dde6;--pri:#0b6e4f;--prit:#fff;--inp:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b222b;--tx:#e8edf3;--mut:#93a0b0;--bd:#2d3744;--pri:#2fb98a;--prit:#08140f;--inp:#141a21;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b222b;--tx:#e8edf3;--mut:#93a0b0;--bd:#2d3744;--pri:#2fb98a;--prit:#08140f;--inp:#141a21;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:8px 0 2px}
+p.s{color:var(--mut);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+h2{font-size:1rem;margin:0 0 10px}
+label{display:block;font-size:.8rem;color:var(--mut);margin-bottom:3px}
+input,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--inp);color:var(--tx);font:inherit}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.row{display:grid;grid-template-columns:1.4fr 1.4fr .8fr .8fr auto;gap:8px;align-items:end;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--bd)}
+@media(max-width:640px){.row{grid-template-columns:1fr 1fr}.row .nm,.row .tk{grid-column:1/-1}}
+button{padding:9px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;cursor:pointer}
+button.p{background:var(--pri);color:var(--prit);border-color:var(--pri);font-weight:600}
+button.x{color:#c0392b}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+textarea#out{min-height:260px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9rem}
+#ok{color:var(--pri);font-size:.85rem;margin-left:4px;align-self:center}
+.swrap{display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:.9rem;font-weight:600}
+.sw{position:relative;display:inline-block;width:52px;height:30px;flex:none;margin:0}
+.sw input{position:absolute;opacity:0;width:0;height:0;padding:0;border:0}
+.tr{position:absolute;inset:0;background:var(--bd);border-radius:30px;transition:.2s;cursor:pointer}
+.tr::before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+.tr{background:var(--pri)}
+.sw input:checked+.tr::before{transform:translateX(22px)}
+.nrow{display:flex;gap:8px;align-items:center}
+.sm{width:44px;height:26px}
+.sm .tr::before{width:20px;height:20px}
+.sm input:checked+.tr::before{transform:translateX(18px)}
+.row.off input:not([type=checkbox]){opacity:.45;text-decoration:line-through}
+main{padding-bottom:90px}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--bd);display:flex;justify-content:center;z-index:5}
+.dock button{width:100%;max-width:860px;padding:12px;font-size:1rem}
+</style>
+</head>
+<body>
+<main>
+<h1>📋 Cronograma Logística FEMAR</h1>
+<p class="s">Escribe los nombres y horarios; el mensaje se arma solo.</p>
+
+<div class="card">
+<h2>Datos generales</h2>
+<div class="g">
+<div><label>Título</label><input id="titulo" value="CRONOGRAMA LOGÍSTICA FEMAR"></div>
+<div><label>Fecha</label><input id="fecha" type="date"></div>
+<div><label>Lugar</label><input id="lugar" placeholder="Ej: Bodega principal"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>Personal y horarios</h2>
+<div class="swrap"><label class="sw"><input type="checkbox" id="sync" checked><span class="tr"></span></label><span id="swt"></span></div>
+<div id="rows"></div>
+<div class="bar"><button class="p" id="add">+ Agregar persona</button><button id="clear">Limpiar todo</button></div>
+</div>
+
+<div class="card">
+<h2>Mensaje</h2>
+<div class="g" style="margin-bottom:10px">
+<div><label>Saludo (inicio)</label><input id="ini" value="Buenos días equipo, este es el cronograma:"></div>
+<div><label>Nota final</label><input id="fin" value="Por favor llegar 10 minutos antes. ¡Gracias!"></div>
+</div>
+<textarea id="out" readonly></textarea>
+<div class="bar">
+<button class="p" id="copy">Copiar mensaje</button>
+<button id="wa">Enviar por WhatsApp</button>
+<span id="ok"></span>
+</div>
+</div>
+</main>
+<div class="dock"><button class="p" id="copy2">📋 Copiar mensaje</button></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let rows=[{n:"",t:"",a:"07:00",b:"12:00"}];
+const KEY="femar_cronograma";
+try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d){rows=d.rows||rows;
+["titulo","fecha","lugar","ini","fin"].forEach(k=>{if(d[k]!=null)$(k).value=d[k]});$("sync").checked=d.sync!==false}}catch(e){}
+if(!$("fecha").value)$("fecha").value=new Date().toISOString().slice(0,10);
+
+function h12(v){if(!v)return"";let[h,m]=v.split(":").map(Number);const s=h>=12?"p. m.":"a. m.";h=h%12||12;return h+":"+String(m).padStart(2,"0")+" "+s}
+function esc(s){return String(s).replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+function draw(){
+$("rows").innerHTML=rows.map((r,i)=>`<div class="row${r.v===false?" off":""}" data-i="${i}">
+<div class="nm"><label>Nombre (activa = va ese día)</label><div class="nrow"><label class="sw sm"><input type="checkbox" data-k="v" ${r.v!==false?"checked":""}><span class="tr"></span></label><input data-k="n" value="${esc(r.n)}" placeholder="Nombre"></div></div>
+<div class="tk"><label>Tarea (opcional)</label><input data-k="t" value="${esc(r.t)}" placeholder="Ej: Cargue"></div>
+<div><label>Entrada</label><input type="time" data-k="a" value="${r.a}"></div>
+<div><label>Salida</label><input type="time" data-k="b" value="${r.b}"></div>
+<button class="x" data-del="${i}" title="Quitar">✕</button></div>`).join("");
+build()}
+function build(){$("swt").textContent=$("sync").checked?"Mismo horario para todos: ACTIVADO":"Mismo horario para todos: DESACTIVADO (cada persona con su horario)";
+const f=$("fecha").value;let fd="";
+if(f){const d=new Date(f+"T12:00:00");fd=d.toLocaleDateString("es-CO",{weekday:"long",day:"numeric",month:"long",year:"numeric"});fd=fd[0].toUpperCase()+fd.slice(1)}
+let m="*"+$("titulo").value.trim()+"*\n";
+if(fd)m+="📅 "+fd+"\n";
+if($("lugar").value.trim())m+="📍 "+$("lugar").value.trim()+"\n";
+if($("ini").value.trim())m+="\n"+$("ini").value.trim()+"\n";
+m+="\n";
+rows.filter(r=>r.n.trim()&&r.v!==false).forEach(r=>{
+m+="👤 *"+r.n.trim()+"*"+(r.t.trim()?" ("+r.t.trim()+")":"")+"\n    🕒 "+h12(r.a)+" a "+h12(r.b)+"\n"});
+if($("fin").value.trim())m+="\n"+$("fin").value.trim();
+$("out").value=m.trim();
+try{localStorage.setItem(KEY,JSON.stringify({rows,titulo:$("titulo").value,fecha:$("fecha").value,lugar:$("lugar").value,ini:$("ini").value,fin:$("fin").value,sync:$("sync").checked}))}catch(e){}
+}
+$("rows").addEventListener("input",e=>{const i=e.target.closest(".row").dataset.i,k=e.target.dataset.k;rows[i][k]=k==="v"?e.target.checked:e.target.value;e.target.closest(".row").classList.toggle("off",rows[i].v===false);
+if($("sync").checked&&(k==="a"||k==="b")){rows.forEach((r,j)=>{r[k]=e.target.value;const inp=$("rows").querySelector('.row[data-i="'+j+'"] input[data-k="'+k+'"]');if(inp&&inp!==e.target)inp.value=e.target.value})}
+build()});
+$("rows").addEventListener("click",e=>{const d=e.target.dataset.del;if(d!=null){rows.splice(+d,1);if(!rows.length)rows.push({n:"",t:"",a:"07:00",b:"12:00"});draw()}});
+$("add").onclick=()=>{const l=rows[rows.length-1]||{a:"07:00",b:"12:00"};rows.push({n:"",t:"",a:l.a,b:l.b});draw()};
+$("clear").onclick=()=>{if(document.getElementById("clear").dataset.s){rows=[{n:"",t:"",a:"07:00",b:"12:00"}];$("clear").textContent="Limpiar todo";delete $("clear").dataset.s;draw()}else{$("clear").dataset.s=1;$("clear").textContent="¿Seguro? Toca de nuevo";setTimeout(()=>{$("clear").textContent="Limpiar todo";delete $("clear").dataset.s},3000)}};
+["titulo","fecha","lugar","ini","fin"].forEach(k=>$(k).addEventListener("input",build));
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").value)}catch(e){$("out").select();document.execCommand("copy")}
+$("ok").textContent="¡Copiado!";setTimeout(()=>$("ok").textContent="",2000)};
+$("wa").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent($("out").value),"_blank");
+$("copy2").onclick=async()=>{await $("copy").onclick();const b=$("copy2");b.textContent="✅ ¡Copiado!";setTimeout(()=>b.textContent="📋 Copiar mensaje",2000)};
+$("sync").onchange=()=>{if($("sync").checked&&rows.length){rows.forEach(r=>{r.a=rows[0].a;r.b=rows[0].b});draw()}else build()};
+draw();
+</script>
+</body>
+</html>
