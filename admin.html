@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin · Logística FEMAR</title><link rel="stylesheet" href="estilos.css"></head>
+<body><main>
+<h1>🛠️ Administrador FEMAR</h1>
+<div id="login" class="card"><h2>Ingresar</h2>
+<label>Usuario</label><input id="u" value="admin" autocapitalize="none">
+<label>Contraseña</label><input id="p" type="password">
+<button class="p" id="go">Entrar</button><p class="msg" id="msg"></p></div>
+<div id="panel" hidden>
+<div class="card"><h2>Horario para todos</h2>
+<div class="g"><div><label>Título</label><input id="titulo"></div><div><label>Lugar</label><input id="lugar"></div>
+<div><label>Entrada</label><input id="entrada" type="time"></div><div><label>Salida</label><input id="salida" type="time"></div></div>
+<label>Nota (opcional)</label><input id="nota" placeholder="Ej: llegar 10 minutos antes">
+<label class="ck"><input type="checkbox" id="unico"> Clave de un solo uso (se bloquea tras el primer ingreso; tú la reactivas)</label>
+<button class="p" id="save">Guardar horario</button></div>
+<div class="card"><h2>Agregar persona</h2>
+<label>Nombre</label><input id="nm" placeholder="Nombre y apellido">
+<label>Días a laborar</label><div class="chips" id="sel"></div>
+<button class="p" id="add">Crear acceso</button><div id="res"></div></div>
+<div class="card"><h2>Personal</h2><div id="list"></div>
+<button id="out">Cerrar sesión</button></div>
+</div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+firebase.initializeApp(firebaseConfig);
+const sec=firebase.initializeApp(firebaseConfig,"sec"); // app aparte: crea usuarios sin cerrar tu sesión
+const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
+let sel=new Set(),workers=[],started=false;
+const chips=(arr,attr)=>DIAS.map((n,i)=>`<span class="chip${arr.includes(i)?" on":""}" ${attr}="${i}">${n.slice(0,3)}</span>`).join("");
+const drawSel=()=>$("sel").innerHTML=chips([...sel],"data-d");drawSel();
+$("sel").onclick=e=>{const k=e.target.dataset.d;if(k==null)return;const d=+k;sel.has(d)?sel.delete(d):sel.add(d);drawSel()};
+$("go").onclick=async()=>{$("msg").textContent="";
+ try{await auth.signInWithEmailAndPassword($("u").value.trim().toLowerCase()+DOMINIO,$("p").value)}
+ catch(e){$("msg").textContent="Datos incorrectos."}};
+$("out").onclick=()=>auth.signOut();
+auth.onAuthStateChanged(u=>{
+ if(u&&u.email===ADMIN_EMAIL){$("login").hidden=true;$("panel").hidden=false;start()}
+ else{if(u){auth.signOut();$("msg").textContent="Esta cuenta no es de administrador."}$("login").hidden=false;$("panel").hidden=true}});
+function start(){if(started)return;started=true;
+ db.doc("config/horario").get().then(s=>{const c=s.data()||{};
+  $("titulo").value=c.titulo||"CRONOGRAMA LOGÍSTICA FEMAR";$("lugar").value=c.lugar||"";
+  $("entrada").value=c.entrada||"07:00";$("salida").value=c.salida||"12:00";$("nota").value=c.nota||"";$("unico").checked=!!c.unico});
+ db.collection("workers").orderBy("nombre").onSnapshot(s=>{workers=s.docs.map(d=>({id:d.id,...d.data()}));drawList()})}
+$("save").onclick=async()=>{const c={unico:$("unico").checked};
+ ["titulo","lugar","entrada","salida","nota"].forEach(k=>c[k]=$(k).value.trim());
+ try{await db.doc("config/horario").set(c);$("save").textContent="✅ Guardado";setTimeout(()=>$("save").textContent="Guardar horario",2000)}
+ catch(e){alert("No se pudo guardar: "+e.message)}};
+const slug=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"")||"usuario";
+const genClave=()=>{const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint8Array(6));return[...r].map(x=>a[x%a.length]).join("")};
+const link=()=>new URL("index.html",location.href).href;
+const mensaje=w=>`Hola ${w.nombre}, este es tu acceso al horario de la logística FEMAR:\n🔗 ${link()}\n👤 Usuario: ${w.usuario}\n🔑 Contraseña: ${w.clave}`;
+$("add").onclick=async()=>{
+ const nombre=$("nm").value.trim();if(!nombre){alert("Escribe el nombre.");return}
+ if(!sel.size&&!confirm("No marcaste días. ¿Crear igual?"))return;
+ $("add").disabled=true;const base=slug(nombre.split(/\s+/)[0]);
+ try{
+  for(let t=0;t<8;t++){
+   const usuario=base+(t?Math.floor(10+Math.random()*90):""),clave=genClave();
+   try{
+    const cr=await sec.auth().createUserWithEmailAndPassword(usuario+DOMINIO,clave);
+    await sec.auth().signOut();
+    const w={nombre,usuario,clave,dias:[...sel].sort(),activo:true,usado:false};
+    await db.collection("workers").doc(cr.user.uid).set(w);
+    $("res").innerHTML=`<div class="cred">${esc(nombre)}<br>Usuario: <b>${esc(usuario)}</b><br>Contraseña: <b>${esc(clave)}</b></div>`;
+    $("nm").value="";sel=new Set();drawSel();return;
+   }catch(e){if(e.code!=="auth/email-already-in-use"){alert("Error: "+e.message);return}}
+  }
+ }finally{$("add").disabled=false}};
+function drawList(){
+ $("list").innerHTML=workers.length?workers.map(w=>`<div class="w" data-id="${w.id}"><b>${esc(w.nombre)}</b>${w.activo?"":" <span class='mut'>(desactivado)</span>"}${w.usado?" <span class='mut'>· ya ingresó</span>":""}
+ <div class="mut">Usuario: <b>${esc(w.usuario)}</b> · Clave: <b>${esc(w.clave)}</b></div>
+ <div class="chips" style="margin-top:6px">${chips(w.dias||[],"data-wd")}</div>
+ <div><button data-a="wa">WhatsApp</button><button data-a="act">${w.activo?"Desactivar":"Activar"}</button>${w.usado?'<button data-a="re">Reactivar clave</button>':""}<button class="x" data-a="del">Eliminar</button></div></div>`).join(""):"<p class='mut'>Aún no hay personal.</p>"}
+$("list").onclick=async e=>{
+ const row=e.target.closest(".w");if(!row)return;
+ const w=workers.find(x=>x.id===row.dataset.id),ref=db.collection("workers").doc(w.id),a=e.target.dataset.a,wd=e.target.dataset.wd;
+ try{
+  if(wd!=null){const s=new Set(w.dias||[]),n=+wd;s.has(n)?s.delete(n):s.add(n);await ref.update({dias:[...s].sort()})}
+  else if(a==="act")await ref.update({activo:!w.activo});
+  else if(a==="re")await ref.update({usado:false});
+  else if(a==="del"){if(confirm("¿Eliminar a "+w.nombre+"?"))await ref.delete()}
+  else if(a==="wa")window.open("https://wa.me/?text="+encodeURIComponent(mensaje(w)),"_blank");
+ }catch(err){alert("Error: "+err.message)}};
+</script></body></html>

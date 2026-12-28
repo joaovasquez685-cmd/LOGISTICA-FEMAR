@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi horario · Logística FEMAR</title><link rel="stylesheet" href="estilos.css"></head>
+<body><main>
+<h1>📋 Logística FEMAR</h1>
+<div id="login" class="card"><h2>Ingresar</h2>
+<label>Usuario</label><input id="u" autocapitalize="none" autocomplete="username">
+<label>Contraseña</label><input id="p" type="password" autocomplete="current-password">
+<button class="p" id="go">Entrar</button><p class="msg" id="msg"></p></div>
+<div id="view" class="card" hidden></div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
+const msg=t=>$("msg").textContent=t;
+$("go").onclick=async()=>{msg("Ingresando...");
+ try{await auth.signInWithEmailAndPassword($("u").value.trim().toLowerCase()+DOMINIO,$("p").value);msg("")}
+ catch(e){msg("Usuario o contraseña incorrectos.")}};
+$("p").addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click()});
+auth.onAuthStateChanged(async u=>{
+ if(!u){$("login").hidden=false;$("view").hidden=true;return}
+ try{
+  const ref=db.collection("workers").doc(u.uid),w=await ref.get();
+  if(!w.exists){await auth.signOut();msg("Este usuario no tiene acceso.");return}
+  const d=w.data();
+  if(!d.activo){await auth.signOut();msg("Tu acceso está desactivado. Habla con el administrador.");return}
+  const c=(await db.doc("config/horario").get()).data()||{};
+  if(c.unico&&d.usado){await auth.signOut();msg("Tu clave ya fue usada. Pide al administrador que te la reactive.");return}
+  render(d,c);
+  if(c.unico&&!d.usado)await ref.update({usado:true});
+ }catch(e){await auth.signOut();msg("No se pudo cargar. Intenta de nuevo.")}
+});
+function render(d,c){
+ $("login").hidden=true;const v=$("view");v.hidden=false;const dias=d.dias||[];
+ v.innerHTML=`<h2>Hola, ${esc(d.nombre)} 👋</h2>`+(c.titulo?`<p class="mut">${esc(c.titulo)}</p>`:"")+
+ `<h3>Días a laborar</h3><div class="chips">${DIAS.map((n,i)=>`<span class="chip${dias.includes(i)?" on":""}">${n.slice(0,3)}</span>`).join("")}</div>`+
+ `<p><b>${esc(dias.map(i=>DIAS[i]).join(", ")||"Sin días asignados")}</b></p>`+
+ `<h3>Horario</h3><p class="big">🕒 ${h12(c.entrada)} a ${h12(c.salida)}</p>`+
+ (c.lugar?`<p>📍 ${esc(c.lugar)}</p>`:"")+(c.nota?`<p class="mut">${esc(c.nota)}</p>`:"")+
+ `<button id="out">Salir</button>`;
+ $("out").onclick=()=>auth.signOut();
+}
+</script></body></html>
