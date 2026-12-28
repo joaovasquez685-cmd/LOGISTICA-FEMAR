@@ -1,9 +1,9 @@
 // 1) Pega aquí los datos de tu proyecto de Firebase (ver LEEME.md, paso 5)
 const firebaseConfig = {
-  apiKey: "PEGA_AQUI",
-  authDomain: "PEGA_AQUI",
-  projectId: "PEGA_AQUI",
-  appId: "PEGA_AQUI"
+  apiKey: "AIzaSyBPSC8YLgUdkflUa4NIAZT_SF3sYfcjODU",
+  authDomain: "seguridad-femar.firebaseapp.com",
+  projectId: "seguridad-femar",
+  appId: "1:425950317557:web:7542af6f5bb17c06a76ebc"
 };
 // No cambies lo de abajo
 const DOMINIO = "@femar.app";
