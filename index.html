@@ -16,10 +16,12 @@
 <script>
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
+auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); // cada pestaña con su propia sesión
 const msg=t=>$("msg").textContent=t;
+const fmt=f=>{const t=new Date(f+"T12:00:00").toLocaleDateString("es-CO",{weekday:"long",day:"numeric",month:"long"});return t.charAt(0).toUpperCase()+t.slice(1)};
 $("go").onclick=async()=>{msg("Ingresando...");
- try{await auth.signInWithEmailAndPassword($("u").value.trim().toLowerCase()+DOMINIO,$("p").value);msg("")}
- catch(e){msg("Usuario o contraseña incorrectos.")}};
+ try{await auth.signInWithEmailAndPassword($("u").value.trim().toLowerCase().split("@")[0]+DOMINIO,$("p").value);msg("")}
+ catch(e){msg(/invalid-credential|user-not-found|wrong-password|invalid-email/.test(e.code)?"Usuario o contraseña incorrectos.":"Error: "+e.code)}};
 $("p").addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click()});
 auth.onAuthStateChanged(async u=>{
  if(!u){$("login").hidden=false;$("view").hidden=true;return}
@@ -35,11 +37,12 @@ auth.onAuthStateChanged(async u=>{
  }catch(e){await auth.signOut();msg("No se pudo cargar. Intenta de nuevo.")}
 });
 function render(d,c){
- $("login").hidden=true;const v=$("view");v.hidden=false;const dias=d.dias||[];
+ $("login").hidden=true;const v=$("view");v.hidden=false;
+ const F=c.fechas||{},hoy=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+ const mis=(d.fechas||[]).filter(f=>F[f]).sort();
  v.innerHTML=`<h2>Hola, ${esc(d.nombre)} 👋</h2>`+(c.titulo?`<p class="mut">${esc(c.titulo)}</p>`:"")+
- `<h3>Días a laborar</h3><div class="chips">${DIAS.map((n,i)=>`<span class="chip${dias.includes(i)?" on":""}">${n.slice(0,3)}</span>`).join("")}</div>`+
- `<p><b>${esc(dias.map(i=>DIAS[i]).join(", ")||"Sin días asignados")}</b></p>`+
- `<h3>Horario</h3><p class="big">🕒 ${h12(c.entrada)} a ${h12(c.salida)}</p>`+
+ `<h3>Tus días y horarios</h3>`+
+ (mis.length?mis.map(f=>`<div class="w"${f<hoy?' style="opacity:.5"':""}><b>${esc(fmt(f))}</b>${f===hoy?" · <b>HOY</b>":""}<div class="big">🕒 ${h12(F[f].entrada)} a ${h12(F[f].salida)}</div></div>`).join(""):"<p>Todavía no tienes fechas asignadas.</p>")+
  (c.lugar?`<p>📍 ${esc(c.lugar)}</p>`:"")+(c.nota?`<p class="mut">${esc(c.nota)}</p>`:"")+
  `<button id="out">Salir</button>`;
  $("out").onclick=()=>auth.signOut();
