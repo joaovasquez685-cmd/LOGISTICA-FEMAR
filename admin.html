@@ -15,11 +15,11 @@
 <button class="p" id="save">Guardar</button></div>
 <div class="card"><h2>Fechas y horarios</h2>
 <div class="g"><div><label>Fecha</label><input id="fd" type="date"></div><div><label>Entrada</label><input id="fa" type="time" value="07:00"></div><div><label>Salida</label><input id="fb" type="time" value="12:00"></div></div>
-<button class="p" id="addf">Agregar fecha</button>
+<button class="p" id="addf">Agregar horario</button>
 <div id="fl" style="margin-top:10px"></div></div>
 <div class="card"><h2>Agregar persona</h2>
 <label>Nombre</label><input id="nm" placeholder="Nombre y apellido">
-<label>Fechas que trabaja</label><div class="chips" id="sel"></div>
+<label>Horarios que trabaja</label><div class="chips" id="sel"></div>
 <button class="p" id="add">Crear acceso</button><div id="res"></div></div>
 <div class="card"><h2>Personal</h2><div id="list"></div>
 <button id="mypw">Cambiar mi contraseña</button><button id="out">Cerrar sesión</button></div>
@@ -35,9 +35,10 @@ const auth=firebase.auth(),db=firebase.firestore(),FV=firebase.firestore.FieldVa
 auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); // cada pestaña con su propia sesión
 const CFG=db.doc("config/horario");
 let sel=new Set(),workers=[],cfg={},started=false,first=true;
-const fechasOrd=()=>Object.keys(cfg.fechas||{}).sort();
-const fmt=f=>{const t=new Date(f+"T12:00:00").toLocaleDateString("es-CO",{weekday:"short",day:"numeric",month:"short"}).replace(/\./g,"");return t.charAt(0).toUpperCase()+t.slice(1)};
-const chips=(arr,attr)=>fechasOrd().map(f=>`<span class="chip${arr.includes(f)?" on":""}" ${attr}="${f}">${fmt(f)}</span>`).join("")||"<span class='mut'>Primero agrega fechas arriba.</span>";
+const fechasOrd=()=>Object.keys(cfg.fechas||{}).sort((a,b)=>a.slice(0,10).localeCompare(b.slice(0,10))||(cfg.fechas[a].entrada||"").localeCompare(cfg.fechas[b].entrada||""));
+const fmt=f=>{const t=new Date(f.slice(0,10)+"T12:00:00").toLocaleDateString("es-CO",{weekday:"short",day:"numeric",month:"short"}).replace(/\./g,"");return t.charAt(0).toUpperCase()+t.slice(1)};
+const etq=f=>{const x=cfg.fechas[f];return fmt(f)+" · "+h12(x.entrada)+"–"+h12(x.salida)};
+const chips=(arr,attr)=>fechasOrd().map(f=>`<span class="chip${arr.includes(f)?" on":""}" ${attr}="${f}">${etq(f)}</span>`).join("")||"<span class='mut'>Primero agrega fechas arriba.</span>";
 const drawSel=()=>$("sel").innerHTML=chips([...sel],"data-d");
 $("sel").onclick=e=>{const d=e.target.dataset.d;if(!d)return;sel.has(d)?sel.delete(d):sel.add(d);drawSel()};
 $("go").onclick=async()=>{$("msg").textContent="";
@@ -61,15 +62,15 @@ $("save").onclick=async()=>{const c={unico:$("unico").checked};
  catch(e){alert("No se pudo guardar: "+e.message)}};
 $("addf").onclick=async()=>{const f=$("fd").value,a=$("fa").value,b=$("fb").value;
  if(!f||!a||!b){alert("Elige la fecha, la entrada y la salida.");return}
- try{await CFG.set({fechas:{[f]:{entrada:a,salida:b}}},{merge:true});$("fd").value=""}catch(e){alert("Error: "+e.message)}};
-function drawF(){$("fl").innerHTML=fechasOrd().map(f=>{const x=cfg.fechas[f];return `<div class="w" data-f="${f}"><b>${fmt(f)}</b> <span class="mut">${f}</span>
+ try{const k=f+"_"+Date.now().toString(36);await CFG.set({fechas:{[k]:{entrada:a,salida:b}}},{merge:true});$("addf").textContent="✅ Agregado";setTimeout(()=>$("addf").textContent="Agregar horario",1500)}catch(e){alert("Error: "+e.message)}};
+function drawF(){$("fl").innerHTML=fechasOrd().map(f=>{const x=cfg.fechas[f];return `<div class="w" data-f="${f}"><b>${fmt(f)}</b>
  <div class="g"><div><label>Entrada</label><input type="time" data-k="entrada" value="${esc(x.entrada)}"></div><div><label>Salida</label><input type="time" data-k="salida" value="${esc(x.salida)}"></div></div>
- <div><button data-a="todos">Asignar a todos</button><button class="x" data-a="delf">Quitar fecha</button></div></div>`}).join("")||"<p class='mut'>Aún no hay fechas. Agrega la primera arriba.</p>"}
+ <div><button data-a="todos">Asignar a todos</button><button class="x" data-a="delf">Quitar horario</button></div></div>`}).join("")||"<p class='mut'>Aún no hay fechas. Agrega la primera arriba.</p>"}
 $("fl").onchange=async e=>{const r=e.target.closest(".w"),k=e.target.dataset.k;if(!r||!k)return;
  try{await CFG.update(new FP("fechas",r.dataset.f,k),e.target.value)}catch(err){alert("Error: "+err.message)}};
 $("fl").onclick=async e=>{const r=e.target.closest(".w"),a=e.target.dataset.a;if(!r||!a)return;const f=r.dataset.f;
  try{
-  if(a==="delf"){if(confirm("¿Quitar "+fmt(f)+"? Se quita del horario de todos."))await CFG.update(new FP("fechas",f),FV.delete())}
+  if(a==="delf"){if(confirm("¿Quitar "+etq(f)+"? Se quita del horario de todos."))await CFG.update(new FP("fechas",f),FV.delete())}
   else if(a==="todos"){if(!workers.length)return;const b=db.batch();workers.forEach(w=>b.update(db.collection("workers").doc(w.id),{fechas:FV.arrayUnion(f)}));await b.commit()}
  }catch(err){alert("Error: "+err.message)}};
 const slug=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"")||"usuario";
