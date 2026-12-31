@@ -1,24 +1,30 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mi horario · Logística FEMAR</title><link rel="stylesheet" href="estilos.css"></head>
+<meta name="theme-color" content="#0d1220">
+<title>Mi horario · FEMAR</title><link rel="icon" href="logo.png"><link rel="stylesheet" href="estilos.css"></head>
 <body><main>
-<h1>📋 Logística FEMAR</h1>
-<div id="login" class="card"><h2>Ingresar</h2>
-<label>Usuario</label><input id="u" autocapitalize="none" autocomplete="username">
-<label>Contraseña</label><input id="p" type="password" autocomplete="current-password">
-<button class="p" id="go">Entrar</button><p class="msg" id="msg"></p></div>
+<div class="brand"><img src="logo.png" alt="FEMAR"></div>
+<p class="sub">Logística</p>
+<div id="login" class="card"><h2>Bienvenido</h2>
+<p class="mut" style="margin:0">Ingresa con el usuario y la contraseña que te enviaron.</p>
+<label>Usuario</label><input id="u" autocapitalize="none" autocomplete="username" placeholder="Tu usuario">
+<label>Contraseña</label><div class="pw"><input id="p" type="password" autocomplete="current-password" placeholder="Tu contraseña"><button type="button" class="eye" aria-label="Mostrar contraseña">👁️</button></div>
+<button class="p full" id="go">Entrar</button><p class="msg" id="msg"></p></div>
 <div id="view" class="card" hidden></div>
+<p class="foot">© FEMAR · Logística</p>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="ui.js"></script>
 <script>
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
 auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); // cada pestaña con su propia sesión
 const msg=t=>$("msg").textContent=t;
 const fmt=f=>{const t=new Date(f+"T12:00:00").toLocaleDateString("es-CO",{weekday:"long",day:"numeric",month:"long"});return t.charAt(0).toUpperCase()+t.slice(1)};
+const ic=x=>{const h=+(x.entrada||"0").split(":")[0];return h<12?"☀️":h<18?"🌆":"🌙"};
 $("go").onclick=async()=>{msg("Ingresando...");
  try{await auth.signInWithEmailAndPassword($("u").value.trim().toLowerCase().split("@")[0]+DOMINIO,$("p").value);msg("")}
  catch(e){msg(/invalid-credential|user-not-found|wrong-password|invalid-email/.test(e.code)?"Usuario o contraseña incorrectos.":"Error: "+e.code)}};
@@ -38,13 +44,15 @@ auth.onAuthStateChanged(async u=>{
 });
 function render(d,c){
  $("login").hidden=true;const v=$("view");v.hidden=false;
- const F=c.fechas||{},hoy=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
- const g={};(d.fechas||[]).filter(k=>F[k]).forEach(k=>{const dt=k.slice(0,10);(g[dt]=g[dt]||[]).push(F[k])});const dias=Object.keys(g).sort();
- v.innerHTML=`<h2>Hola, ${esc(d.nombre)} 👋</h2>`+(c.titulo?`<p class="mut">${esc(c.titulo)}</p>`:"")+
+ const F=c.fechas||{},hoy=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),hh=new Date().getHours();
+ const sal=hh<12?"Buenos días":hh<19?"Buenas tardes":"Buenas noches";
+ const g={};(d.fechas||[]).filter(k=>F[k]).forEach(k=>{const dt=k.slice(0,10);(g[dt]=g[dt]||[]).push(F[k])});
+ const dias=Object.keys(g).sort();
+ v.innerHTML=`<h2>${sal}, ${esc(String(d.nombre||"").split(" ")[0])} 👋</h2>`+(c.titulo?`<p class="mut" style="margin:0">${esc(c.titulo)}</p>`:"")+
  `<h3>Tus días y horarios</h3>`+
- (dias.length?dias.map(dt=>`<div class="w"${dt<hoy?' style="opacity:.5"':""}><b>${esc(fmt(dt))}</b>${dt===hoy?" · <b>HOY</b>":""}${g[dt].sort((a,b)=>(a.entrada||"").localeCompare(b.entrada||"")).map(x=>`<div class="big">🕒 ${h12(x.entrada)} a ${h12(x.salida)}</div>`).join("")}</div>`).join(""):"<p>Todavía no tienes horarios asignados.</p>")+
- (c.lugar?`<p>📍 ${esc(c.lugar)}</p>`:"")+(c.nota?`<p class="mut">${esc(c.nota)}</p>`:"")+
- `<button id="out">Salir</button>`;
+ (dias.length?dias.map(dt=>`<div class="dia${dt===hoy?" hoy":dt<hoy?" pasado":""}"><div class="f">${esc(fmt(dt))}${dt===hoy?'<span class="tag">HOY</span>':""}</div>${g[dt].sort((a,b)=>(a.entrada||"").localeCompare(b.entrada||"")).map(x=>`<div class="t">${ic(x)} ${h12(x.entrada)} a ${h12(x.salida)}</div>`).join("")}</div>`).join(""):"<p>Todavía no tienes horarios asignados.</p>")+
+ (c.lugar?`<p class="lug">📍 ${esc(c.lugar)}</p>`:"")+(c.nota?`<p class="nota">${esc(c.nota)}</p>`:"")+
+ `<button id="out">Cerrar sesión</button>`;
  $("out").onclick=()=>auth.signOut();
 }
 </script></body></html>
