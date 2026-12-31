@@ -39,10 +39,10 @@ auth.onAuthStateChanged(async u=>{
 function render(d,c){
  $("login").hidden=true;const v=$("view");v.hidden=false;
  const F=c.fechas||{},hoy=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
- const mis=(d.fechas||[]).filter(f=>F[f]).sort();
+ const g={};(d.fechas||[]).filter(k=>F[k]).forEach(k=>{const dt=k.slice(0,10);(g[dt]=g[dt]||[]).push(F[k])});const dias=Object.keys(g).sort();
  v.innerHTML=`<h2>Hola, ${esc(d.nombre)} 👋</h2>`+(c.titulo?`<p class="mut">${esc(c.titulo)}</p>`:"")+
  `<h3>Tus días y horarios</h3>`+
- (mis.length?mis.map(f=>`<div class="w"${f<hoy?' style="opacity:.5"':""}><b>${esc(fmt(f))}</b>${f===hoy?" · <b>HOY</b>":""}<div class="big">🕒 ${h12(F[f].entrada)} a ${h12(F[f].salida)}</div></div>`).join(""):"<p>Todavía no tienes fechas asignadas.</p>")+
+ (dias.length?dias.map(dt=>`<div class="w"${dt<hoy?' style="opacity:.5"':""}><b>${esc(fmt(dt))}</b>${dt===hoy?" · <b>HOY</b>":""}${g[dt].sort((a,b)=>(a.entrada||"").localeCompare(b.entrada||"")).map(x=>`<div class="big">🕒 ${h12(x.entrada)} a ${h12(x.salida)}</div>`).join("")}</div>`).join(""):"<p>Todavía no tienes horarios asignados.</p>")+
  (c.lugar?`<p>📍 ${esc(c.lugar)}</p>`:"")+(c.nota?`<p class="mut">${esc(c.nota)}</p>`:"")+
  `<button id="out">Salir</button>`;
  $("out").onclick=()=>auth.signOut();
